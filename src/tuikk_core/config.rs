@@ -1,10 +1,10 @@
 use arc_swap::ArcSwap;
-use directories::ProjectDirs;
+use directories::{BaseDirs, ProjectDirs};
 use serde::{Deserialize, Serialize};
 use smart_default::SmartDefault;
 use std::collections::HashMap;
 use std::fs::{create_dir_all, read_to_string, write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use tuikk_macros::extend_base_err;
 
@@ -72,11 +72,11 @@ pub struct AppConfig {
 // Key binding
 const KEY_FILE_NAME: &str = "keybindings.toml";
 
-fn builtin_keymap() -> Result<KeyMap, ConfigError> {
+fn load_keymap() -> Result<KeyMap, ConfigError> {
     let path = AppConfig::get_path(KEY_FILE_NAME)?;
 
     if !path.exists() {
-        return Ok(KeyMap::default());
+        return Ok(KeyMap::builtin());
     }
 
     let content = read_to_string(&path)?;
@@ -122,6 +122,22 @@ fn buildin_theme_color(theme: String) -> Result<ThemeColor, ConfigError> {
     Ok(theme_color)
 }
 
+/// Pick where a config file lives: `<cwd>/.config/<file_name>` when that file exists
+/// (workspace override), otherwise the user's config directory.
+/// `~/.config` is shared by every app, so it never counts as a workspace.
+pub fn resolve_config_path(
+    cwd: &Path,
+    home: &Path,
+    config_dir: &Path,
+    file_name: &str,
+) -> PathBuf {
+    let local_file = cwd.join(".config").join(file_name);
+    if cwd != home && local_file.is_file() {
+        return local_file;
+    }
+    config_dir.join(file_name)
+}
+
 // =========Constants=============
 const CONFIG_FILE_NAME: &str = "config.toml";
 static APP_CONFIG: OnceLock<ArcSwap<AppConfig>> = OnceLock::new();
@@ -129,7 +145,9 @@ static APP_CONFIG: OnceLock<ArcSwap<AppConfig>> = OnceLock::new();
 impl AppConfig {
     fn finalize(mut self) -> Self {
         self.ui = self.ui.sanitized();
-        let base = builtin_keymap().log_warn().unwrap_or_default();
+        let base = load_keymap()
+            .log_warn()
+            .unwrap_or_else(|_| KeyMap::builtin());
         self.keybindings = merge_keymap(base, self.keybindings);
 
         self.theme_color = buildin_theme_color(self.theme.clone()).log_warn().unwrap();
@@ -154,34 +172,29 @@ impl AppConfig {
         }
         Ok(())
     }
-    /// Linux/macOS: ~/.config/tuikk/config.toml
+    /// Linux: ~/.config/tuikk/config.toml
+    /// macOS: ~/Library/Application Support/tuikk/config.toml
     /// Windows: C:\Users\<User>\AppData\Roaming\tuikk\config.toml
     pub fn config_path() -> Result<PathBuf, ConfigError> {
         AppConfig::get_path(CONFIG_FILE_NAME)
     }
 
     pub fn get_path(file_name: &str) -> Result<PathBuf, ConfigError> {
-        let local_dir = PathBuf::from(".config");
-        let local_file = local_dir.join(file_name);
-
-        if local_file.exists() {
-            return Ok(local_file);
-        }
-
-        if local_dir.is_dir() {
-            return Ok(local_file);
-        }
-
         let proj_dirs =
             ProjectDirs::from("", "", env!("APP_PREFIX")).ok_or(ConfigError::NoConfigDir)?;
+        let base_dirs = BaseDirs::new().ok_or(ConfigError::NoConfigDir)?;
+        let cwd = std::env::current_dir()?;
 
-        let config_dir = proj_dirs.config_dir();
-
-        if !config_dir.exists() {
-            create_dir_all(config_dir)?;
+        let path = resolve_config_path(
+            &cwd,
+            base_dirs.home_dir(),
+            proj_dirs.config_dir(),
+            file_name,
+        );
+        if let Some(dir) = path.parent() {
+            create_dir_all(dir)?;
         }
-
-        Ok(config_dir.join(file_name))
+        Ok(path)
     }
 
     pub fn load_from_file() -> Result<Self, ConfigError> {

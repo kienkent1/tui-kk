@@ -66,6 +66,12 @@ impl Borrow<[KeyEvent]> for KeySeq {
 pub struct KeyMap(pub HashMap<KeyScope, HashMap<KeySeq, Command>>);
 
 impl KeyMap {
+    /// Keybindings shipped with the app, used when the user has no `keybindings.toml`.
+    pub fn builtin() -> Self {
+        toml::from_str(include_str!("../../.config/keybindings.toml"))
+            .expect("bundled keybindings.toml must be valid")
+    }
+
     pub fn resolve(&self, scope: KeyScope, seq: &[KeyEvent]) -> Option<&Command> {
         self.0
             .get(&scope)

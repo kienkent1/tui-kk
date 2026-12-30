@@ -40,15 +40,32 @@ The interface features a persistent **Sidebar** on the left (supporting both key
 ## 2. Installation & Download
 
 ### Prerequisites
-- **Rust Toolchain**: `>= 1.88.0` (Rust 2024 Edition).
 - **Container Engine**: A running Docker-compatible daemon (`dockerd`, `podman.socket`, Colima, OrbStack, Rancher Desktop, or Docker Desktop).
 - *(Optional)* **Nerd Font** (e.g., *JetBrainsMono Nerd Font*) when using `icon_set = "nerd"`.
 
-### Clone & Build
+### Install a Prebuilt Release
+
+Available once a version has been published on the [Releases page](https://github.com/kienkent1/tui-kk/releases). No Rust toolchain needed.
+
+```bash
+# Linux / macOS
+curl -LsSf https://github.com/kienkent1/tui-kk/releases/latest/download/tui-kk-installer.sh | sh
+```
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/kienkent1/tui-kk/releases/latest/download/tui-kk-installer.ps1 | iex"
+```
+
+Then run `tui-kk` from any directory.
+
+### Build from Source
+
+Requires the **Rust toolchain** `>= 1.88.0` (Rust 2024 Edition).
 
 ```bash
 # 1. Clone the repository
-git clone <repository-url>
+git clone https://github.com/kienkent1/tui-kk.git
 cd tui-kk
 
 # 2. Build in debug mode
@@ -58,7 +75,16 @@ cargo build
 cargo build --release
 
 # 4. (Optional) Install the binary into ~/.cargo/bin
-cargo install --path .
+cargo install --path . --locked
+```
+
+### Publishing a Release
+
+Releases are built by [cargo-dist](https://github.com/axodotdev/cargo-dist) (`dist-workspace.toml`, `.github/workflows/release.yml`). Set `version` in `Cargo.toml`, commit, then push a matching tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
 ---
@@ -132,10 +158,13 @@ cargo test click_tracker_test
 ## 5. Configuration Guide for Alternative Container Engines (Without Docker Desktop)
 
 `tui-kk` loads its configuration from:
-1. **Local workspace override (highest priority)**: `.config/config.toml` in the current working directory.
+1. **Local workspace override (highest priority)**: `.config/config.toml` in the current working directory, if that file exists (ignored in your home directory).
 2. **User system config directory**:
-   - **Linux / macOS**: `~/.config/tuikk/config.toml`
+   - **Linux**: `~/.config/tuikk/config.toml`
+   - **macOS**: `~/Library/Application Support/tuikk/config.toml`
    - **Windows**: `C:\Users\<User>\AppData\Roaming\tuikk\config.toml`
+
+`keybindings.toml` and `theme.json5` are looked up the same way. Without a `keybindings.toml`, the built-in keybindings are used.
 
 ### Base `config.toml` Structure
 

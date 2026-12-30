@@ -10,3 +10,5 @@ mod images_test;
 mod logs_test;
 #[cfg(test)]
 mod settings_test;
+#[cfg(test)]
+mod config_test;

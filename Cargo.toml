@@ -3,6 +3,9 @@ name = "tui-kk"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88.0"
+description = "Terminal UI for managing Docker containers, images and logs"
+license = "MIT"
+repository = "https://github.com/kienkent1/tui-kk"
 
 [package.metadata]
 app_prefix = "tuikk"
@@ -44,3 +47,8 @@ tuikk_macros = { path = "./tuikk_macros" }
 
 [build-dependencies]
 toml = "1.1.8"
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"
