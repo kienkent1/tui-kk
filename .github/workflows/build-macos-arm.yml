@@ -1,0 +1,74 @@
+# Builds the native Apple Silicon binary by hand and adds it to an existing release.
+#
+# release.yml does not build this target, so a slow macOS runner cannot hold up a release.
+# Run it from Actions > "Build macOS Apple Silicon" > Run workflow, once the release exists.
+name: Build macOS Apple Silicon
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of an existing release, e.g. v0.1.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      TARGET: aarch64-apple-darwin
+      ARCHIVE: tui-kk-aarch64-apple-darwin.tar.xz
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Fetch release metadata
+        run: |
+          mkdir -p target/distrib
+          # dist reads the checksums of the already released archives from *-dist-manifest.json
+          gh release download "$TAG" --pattern dist-manifest.json --output target/distrib/release-dist-manifest.json
+          gh release download "$TAG" --pattern sha256.sum --output "$RUNNER_TEMP/sha256.sum"
+
+      - name: Install dist
+        run: |
+          version=$(sed -n 's/^cargo-dist-version = "\(.*\)"/\1/p' dist-workspace.toml)
+          curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/axodotdev/cargo-dist/releases/download/v$version/cargo-dist-installer.sh" | sh
+
+      - name: Build binary
+        run: |
+          # Enable the target for this run only
+          grep -q "^targets = .*\"$TARGET\"" dist-workspace.toml ||
+            perl -pi -e 's/^targets = \[/targets = ["$ENV{TARGET}", /' dist-workspace.toml
+          grep "^targets = .*\"$TARGET\"" dist-workspace.toml
+
+          dist build --tag="$TAG" --artifacts=local --target="$TARGET" --print=linkage --output-format=json > "$RUNNER_TEMP/local.json"
+          cp "$RUNNER_TEMP/local.json" "target/distrib/$TARGET-dist-manifest.json"
+
+      - name: Regenerate installers and checksums
+        run: |
+          dist build --tag="$TAG" --artifacts=global --output-format=json > /dev/null
+          grep -q "$ARCHIVE" target/distrib/tui-kk-installer.sh
+
+          {
+            grep -vF "$ARCHIVE" "$RUNNER_TEMP/sha256.sum" | sed '/^$/d'
+            sed '/^$/d' "target/distrib/$ARCHIVE.sha256"
+          } > target/distrib/sha256.sum
+          cat target/distrib/sha256.sum
+
+      - name: Upload to the release
+        run: |
+          cd target/distrib
+          # The archive goes first: the new installers point at it
+          gh release upload "$TAG" --clobber "$ARCHIVE" "$ARCHIVE.sha256"
+          gh release upload "$TAG" --clobber tui-kk-installer.sh tui-kk-installer.ps1 sha256.sum

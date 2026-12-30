@@ -57,7 +57,7 @@ curl -LsSf https://github.com/kienkent1/tui-kk/releases/latest/download/tui-kk-i
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/kienkent1/tui-kk/releases/latest/download/tui-kk-installer.ps1 | iex"
 ```
 
-Then run `tui-kk` from any directory.
+Then run `tuikk` from any directory.
 
 ### Build from Source
 
@@ -86,6 +86,8 @@ Releases are built by [cargo-dist](https://github.com/axodotdev/cargo-dist) (`di
 git tag v0.1.0
 git push origin v0.1.0
 ```
+
+This builds Linux (x86_64, ARM), macOS Intel and Windows. The native macOS Apple Silicon build is started by hand once the release exists: **Actions → Build macOS Apple Silicon → Run workflow**, then enter the tag. Until then, the installer gives Apple Silicon Macs the Intel build, which needs Rosetta 2.
 
 ---
 

@@ -1,7 +1,7 @@
 use clap::Parser;
 
 #[derive(Parser, Debug)]
-#[command(version, about)]
+#[command(name = "tuikk", version, about)]
 pub struct Cli {
     #[arg(short, long, value_parser = parse_rate)]
     pub frame_rate: Option<f64>,
