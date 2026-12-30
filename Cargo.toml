@@ -7,6 +7,10 @@ description = "Terminal UI for managing Docker containers, images and logs"
 license = "MIT"
 repository = "https://github.com/kienkent1/tui-kk"
 
+[[bin]]
+name = "tuikk"
+path = "src/main.rs"
+
 [package.metadata]
 app_prefix = "tuikk"
 
